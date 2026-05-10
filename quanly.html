@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản lý - Thành Phố Tôi</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    <link rel="stylesheet" href="quanly.css">
+</head>
+<body>
+    <!-- LOGIN SCREEN -->
+    <div id="login-screen" class="login-screen">
+        <div class="login-card">
+            <div class="login-logo"><i class="fas fa-shield-alt"></i></div>
+            <h2>ĐĂNG NHẬP QUẢN TRỊ</h2>
+            <p>Nhập tài khoản và mật khẩu để truy cập</p>
+            <input type="text" id="login-user" placeholder="Tài khoản">
+            <input type="password" id="login-pass" placeholder="Mật khẩu">
+            <button onclick="doLogin()">Đăng nhập</button>
+            <div id="login-error" class="login-error"></div>
+        </div>
+    </div>
+
+    <!-- ADMIN DASHBOARD -->
+    <div id="admin-dashboard" style="display:none">
+        <nav class="admin-nav">
+            <div class="admin-nav-left">
+                <i class="fas fa-cog"></i> <strong>QUẢN TRỊ HỆ THỐNG</strong>
+            </div>
+            <div class="admin-nav-right">
+                <a href="index.html"><i class="fas fa-home"></i> Trang chủ</a>
+                <a href="hcm_map.html"><i class="fas fa-map"></i> Bản đồ</a>
+                <button onclick="doLogout()"><i class="fas fa-sign-out-alt"></i> Đăng xuất</button>
+            </div>
+        </nav>
+
+        <div class="admin-content">
+            <!-- SIDEBAR -->
+            <aside class="admin-sidebar">
+                <div class="sidebar-item active" onclick="showTab('trangchu')"><i class="fas fa-home"></i> Trang chủ</div>
+                <div class="sidebar-item" onclick="showTab('xaphuong')"><i class="fas fa-map-marker-alt"></i> Xã/Phường</div>
+                <div class="sidebar-item" onclick="showTab('tintuc')"><i class="fas fa-newspaper"></i> Tin tức</div>
+                <div class="sidebar-item" onclick="showTab('excel')"><i class="fas fa-file-excel"></i> Nhập Excel</div>
+            </aside>
+
+            <!-- MAIN -->
+            <main class="admin-main">
+                <!-- TAB: TRANG CHỦ -->
+                <div id="tab-trangchu" class="tab-panel active">
+                    <h2><i class="fas fa-home"></i> Quản lý Trang chủ</h2>
+                    <div class="form-group">
+                        <label>Tiêu đề lớn</label>
+                        <input type="text" id="cfg-title" value="THÀNH PHỐ TÔI&#10;TÊN GỌI TỰ HÀO">
+                    </div>
+                    <div class="form-group">
+                        <label>Mô tả ngắn</label>
+                        <textarea id="cfg-desc" rows="2">Khám phá các xã, phường mới của TP. Hồ Chí Minh sau sáp nhập</textarea>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group"><label>Dân số tổng</label><input type="text" id="cfg-pop" value="9.345.000+"></div>
+                        <div class="form-group"><label>Diện tích tổng</label><input type="text" id="cfg-area" value="2.095 km²"></div>
+                        <div class="form-group"><label>Trụ sở chính</label><input type="text" id="cfg-hq" value="UBND TP.HCM"></div>
+                    </div>
+                    <div class="form-group">
+                        <label>Giới thiệu</label>
+                        <textarea id="cfg-intro" rows="4">Sau sáp nhập, TP. Hồ Chí Minh mới được hình thành...</textarea>
+                    </div>
+                    <button class="btn-save" onclick="saveSiteConfig()"><i class="fas fa-save"></i> Lưu cài đặt</button>
+                </div>
+
+                <!-- TAB: XÃ/PHƯỜNG -->
+                <div id="tab-xaphuong" class="tab-panel">
+                    <h2><i class="fas fa-map-marker-alt"></i> Quản lý Xã/Phường (Firebase)</h2>
+                    <p class="tab-desc">Chọn phường/xã để chỉnh sửa thông tin chi tiết. Dữ liệu lưu trên Firebase.</p>
+                    <div class="ward-search-box">
+                        <i class="fas fa-search"></i>
+                        <input type="text" id="ward-search" placeholder="Tìm phường/xã...">
+                    </div>
+                    <div id="ward-list" class="ward-list"></div>
+                    <!-- Ward edit form (hidden) -->
+                    <div id="ward-edit" class="ward-edit" style="display:none">
+                        <h3 id="ward-edit-name"></h3>
+                        <div class="form-group"><label>Mô tả</label><textarea id="we-desc" rows="3"></textarea></div>
+                        <div class="form-row">
+                            <div class="form-group"><label>Dân số</label><input type="text" id="we-pop"></div>
+                            <div class="form-group"><label>Diện tích</label><input type="text" id="we-area"></div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group"><label>UBND</label><input type="text" id="we-ubnd"></div>
+                            <div class="form-group"><label>Hành chính công</label><input type="text" id="we-hcc"></div>
+                        </div>
+                        <div class="form-group"><label>Câu chuyện</label><textarea id="we-story" rows="4"></textarea></div>
+                        <div class="form-group"><label>Ảnh (link, mỗi dòng 1 link)</label><textarea id="we-photos" rows="3" placeholder="https://drive.google.com/..."></textarea></div>
+                        <div class="form-group"><label>Video (link YouTube)</label><textarea id="we-videos" rows="2" placeholder="https://youtube.com/..."></textarea></div>
+                        <div class="form-group"><label>Ảnh bìa (link)</label><input type="text" id="we-banner" placeholder="Link ảnh bìa cho trang chi tiết"></div>
+                        <button class="btn-save" onclick="saveWard()"><i class="fas fa-save"></i> Lưu phường/xã</button>
+                        <button class="btn-cancel" onclick="hideWardEdit()"><i class="fas fa-times"></i> Đóng</button>
+                    </div>
+                </div>
+
+                <!-- TAB: TIN TỨC -->
+                <div id="tab-tintuc" class="tab-panel">
+                    <h2><i class="fas fa-newspaper"></i> Quản lý Tin tức</h2>
+                    <button class="btn-save" onclick="addNewsItem()" style="margin-bottom:16px"><i class="fas fa-plus"></i> Thêm tin</button>
+                    <div id="news-list" class="news-admin-list"></div>
+                </div>
+
+                <!-- TAB: EXCEL -->
+                <div id="tab-excel" class="tab-panel">
+                    <h2><i class="fas fa-file-excel"></i> Nhập/Xuất dữ liệu Excel</h2>
+                    <div class="excel-actions">
+                        <div class="excel-card" onclick="downloadTemplate()">
+                            <i class="fas fa-download"></i>
+                            <h4>Tải file mẫu</h4>
+                            <p>File Excel 168 phường/xã có sẵn tên</p>
+                        </div>
+                        <div class="excel-card" onclick="document.getElementById('import-file').click()">
+                            <i class="fas fa-file-import"></i>
+                            <h4>Nhập dữ liệu</h4>
+                            <p>Import từ file Excel đã điền</p>
+                        </div>
+                        <div class="excel-card" onclick="importToFirebase()">
+                            <i class="fas fa-cloud-upload-alt"></i>
+                            <h4>Đẩy lên Firebase</h4>
+                            <p>Đồng bộ dữ liệu Excel lên cloud</p>
+                        </div>
+                    </div>
+                    <input type="file" id="import-file" accept=".xlsx,.xls" style="display:none">
+                    <div id="import-status" class="import-status"></div>
+
+                    <!-- PROGRESS PANEL -->
+                    <div id="upload-progress-panel" class="upload-progress-panel" style="display:none">
+                        <div class="progress-header">
+                            <div class="progress-title">
+                                <i class="fas fa-cloud-upload-alt"></i>
+                                <span id="progress-title-text">Đang đẩy dữ liệu lên Firebase...</span>
+                            </div>
+                            <div class="progress-stats">
+                                <span id="progress-count">0/0</span>
+                                <span id="progress-percent" class="progress-percent">0%</span>
+                            </div>
+                        </div>
+                        <div class="progress-bar-track">
+                            <div class="progress-bar-fill" id="progress-bar-fill"></div>
+                        </div>
+                        <div class="progress-ward-log" id="progress-ward-log"></div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+    <script src="quanly.js"></script>
+</body>
+</html>
